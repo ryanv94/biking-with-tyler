@@ -1,0 +1,681 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>Tyler's Forest Ride</title>
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #8fd0f2; touch-action: manipulation;
+    font-family: "Trebuchet MS", "Segoe UI", system-ui, sans-serif; user-select: none; -webkit-user-select: none; }
+  #scene { position: fixed; inset: 0; width: 100%; height: 100%; display: block; cursor: pointer; }
+  .card { background: rgba(255,255,255,.92); border-radius: 16px; padding: 10px 14px;
+    box-shadow: 0 4px 14px rgba(0,0,0,.18); }
+  #hud { position: fixed; top: 10px; left: 10px; right: 10px; display: flex; justify-content: space-between;
+    align-items: flex-start; gap: 8px; pointer-events: none; }
+  #stats { display: grid; grid-template-columns: repeat(4, auto); gap: 2px 14px; font-weight: bold; color: #1d3a2a; font-size: 17px; }
+  #stats small { display: block; font-size: 11px; color: #5a6b62; font-weight: normal; }
+  .track { position: relative; height: 12px; margin-top: 8px; background: #d9e8d4; border-radius: 8px; }
+  .track b { position: absolute; left: 0; top: 0; bottom: 0; width: 0; border-radius: 8px; background: linear-gradient(90deg,#ffb52e,#ff6b1a); }
+  .track i { position: absolute; top: -9px; font-style: normal; font-size: 20px; transform: translateX(-50%) scaleX(-1); }
+  .track em { position: absolute; right: -6px; top: -10px; font-style: normal; font-size: 20px; }
+  #speed { height: 6px; margin-top: 8px; background: #e6e6e6; border-radius: 4px; overflow: hidden; }
+  #speed div { height: 100%; width: 0; background: linear-gradient(90deg,#4caf50,#ffeb3b,#ff3d00); }
+  .right { display: flex; gap: 8px; pointer-events: auto; }
+  button { font: inherit; font-weight: bold; font-size: 18px; color: #fff; border: none; border-radius: 14px;
+    padding: 10px 18px; cursor: pointer; background: #ff7a1a; box-shadow: 0 5px 0 #b44e00; touch-action: manipulation; }
+  button:active, button.down { transform: translateY(4px); box-shadow: 0 1px 0 #b44e00; }
+  button.blue { background: #2b8de0; box-shadow: 0 5px 0 #165a99; }
+  button.blue:active, button.blue.down { box-shadow: 0 1px 0 #165a99; }
+  button.green { background: #34a853; box-shadow: 0 5px 0 #1d6b33; }
+  button.green:active, button.green.down { box-shadow: 0 1px 0 #1d6b33; }
+  button.small { padding: 10px 14px; background: #fff; color: #333; box-shadow: 0 5px 0 #bbb; }
+  #controls { position: fixed; left: 12px; right: 12px; bottom: 14px; display: flex; justify-content: space-between;
+    align-items: flex-end; pointer-events: none; }
+  #controls button { pointer-events: auto; font-size: 22px; padding: 18px 28px; border-radius: 20px; min-width: 130px; }
+  #controls .keys { color: #fff; font-size: 13px; text-shadow: 0 1px 3px rgba(0,0,0,.6); text-align: center; margin-top: 8px; }
+  .overlay { position: fixed; left: 50%; top: 46%; transform: translate(-50%,-50%) scale(0); text-align: center;
+    transition: transform .45s cubic-bezier(.3,1.6,.5,1); padding: 22px 28px; width: min(440px, 86vw); }
+  .overlay.show { transform: translate(-50%,-50%) scale(1); }
+  .overlay h2 { margin: 0 0 8px; color: #1d5a2e; font-size: clamp(24px, 4.5vw, 34px); }
+  .overlay ul { text-align: left; margin: 8px 0 16px; padding-left: 4px; list-style: none; color: #2d3a4a; line-height: 1.7; }
+  .overlay .big { font-size: 44px; letter-spacing: 6px; margin: 4px 0; }
+  .overlay table { margin: 6px auto 14px; font-size: 17px; color: #2d3a4a; border-collapse: collapse; }
+  .overlay td { padding: 2px 10px; } .overlay td:last-child { text-align: right; font-weight: bold; }
+  #newbest { color: #ff6b1a; font-weight: bold; margin-bottom: 10px; }
+  #count3 { position: fixed; left: 50%; top: 40%; transform: translate(-50%,-50%); font-size: 120px; font-weight: bold;
+    color: #fff; text-shadow: 0 6px 0 #ff7a1a, 0 10px 20px rgba(0,0,0,.3); pointer-events: none; opacity: 0; }
+  #count3.pop { animation: pop .8s ease-out forwards; }
+  @keyframes pop { 0% { transform: translate(-50%,-50%) scale(2.4); opacity: 0; } 30% { transform: translate(-50%,-50%) scale(1); opacity: 1; } 100% { opacity: 0; } }
+  .coin-spin { animation: spin 1s linear infinite; transform-box: fill-box; transform-origin: center; }
+  @keyframes spin { 0%,100% { transform: scaleX(1); } 50% { transform: scaleX(.15); } }
+  @media (max-width: 600px) {
+    #stats { font-size: 15px; gap: 2px 10px; } #controls button { min-width: 105px; padding: 16px 18px; }
+    .keys { display: none; } h1 { display: none; }
+  }
+</style>
+</head>
+<body>
+
+<svg id="scene" viewBox="0 0 800 690" preserveAspectRatio="xMinYMax slice">
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#5fb6ec"/><stop offset="1" stop-color="#d6f1ff"/>
+    </linearGradient>
+    <linearGradient id="road" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#5d6066"/><stop offset="1" stop-color="#45474c"/>
+    </linearGradient>
+    <radialGradient id="gold" cx=".35" cy=".35" r=".7">
+      <stop offset="0" stop-color="#fff6a8"/><stop offset=".5" stop-color="#ffd21f"/><stop offset="1" stop-color="#e09a00"/>
+    </radialGradient>
+  </defs>
+
+  <rect x="0" y="0" width="2000" height="700" fill="url(#sky)"/>
+  <circle id="sun" cx="660" cy="100" r="48" fill="#fff3a6"/>
+  <circle id="sun2" cx="660" cy="100" r="35" fill="#ffd93b"/>
+  <rect id="dusk" x="0" y="0" width="2000" height="700" fill="#ff7b3a" opacity="0"/>
+  <g id="birds"></g>
+
+  <g id="lClouds"></g>
+  <g id="lMountains"></g>
+  <g id="lHills"></g>
+  <g id="lBackTrees"></g>
+  <g id="lRoad">
+    <rect x="-100" y="455" width="9000" height="20" fill="#c9b27a"/>
+    <rect x="-100" y="470" width="9000" height="95" fill="url(#road)"/>
+    <rect x="-100" y="565" width="9000" height="8" fill="#c9b27a"/>
+    <rect x="-100" y="573" width="9000" height="200" fill="#6aa842"/>
+    <rect x="-100" y="600" width="9000" height="100" fill="#5e9a3a"/>
+    <g id="dashes"></g>
+  </g>
+  <g id="lItems"></g>
+
+  <ellipse id="shadow" cx="170" cy="522" rx="85" ry="7" fill="rgba(0,0,0,.25)"/>
+
+  <!-- Tyler on his bike (side view). Ground is y = 0 -->
+  <g id="bike">
+    <path id="legFar" fill="none" stroke="#24406f" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/>
+    <ellipse id="shoeFar" rx="9" ry="5" fill="#cfcfcf" stroke="#333" stroke-width="2"/>
+    <g id="wheelBack" transform="translate(-48,-32)"></g>
+    <g id="wheelFront" transform="translate(52,-32)"></g>
+    <g stroke="#2b7de0" stroke-width="6" stroke-linecap="round" fill="none">
+      <path d="M-48,-32 L0,-32 L-14,-78 Z"/>
+      <path d="M-14,-78 L38,-74 L0,-32"/>
+      <path d="M38,-74 L52,-32"/>
+      <path d="M38,-74 L36,-92"/>
+    </g>
+    <path d="M28,-92 L42,-92 Q48,-92 46,-86" stroke="#333" stroke-width="5" fill="none" stroke-linecap="round"/>
+    <rect x="-26" y="-84" width="24" height="7" rx="3.5" fill="#222"/>
+    <circle cx="0" cy="-32" r="7" fill="#999" stroke="#555" stroke-width="2"/>
+    <line id="crank" x1="0" y1="-32" stroke="#555" stroke-width="4" stroke-linecap="round"/>
+    <path d="M-14,-84 L2,-132" stroke="#e23b3b" stroke-width="26" stroke-linecap="round"/>
+    <text x="-8" y="-100" font-size="15" font-weight="bold" fill="#fff" text-anchor="middle"
+          transform="rotate(-70 -8 -104)" font-family="Trebuchet MS, sans-serif">TYLER</text>
+    <path id="legNear" fill="none" stroke="#2f4f8f" stroke-width="13" stroke-linecap="round" stroke-linejoin="round"/>
+    <ellipse id="shoeNear" rx="9" ry="5" fill="#f5f5f5" stroke="#333" stroke-width="2"/>
+    <path id="arm" d="M4,-128 L22,-106 L38,-92" stroke="#f1c29b" stroke-width="9" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M4,-128 L13,-117" stroke="#e23b3b" stroke-width="13" stroke-linecap="round"/>
+    <rect x="6" y="-146" width="9" height="12" fill="#f1c29b"/>
+    <circle cx="16" cy="-154" r="15" fill="#f1c29b"/>
+    <path d="M2,-156 Q4,-148 10,-146 L10,-156 Z" fill="#6b4320"/>
+    <circle cx="25" cy="-156" r="2.2" fill="#222"/>
+    <path id="mouth" d="M22,-146 Q26,-143 29,-147" stroke="#a0522d" stroke-width="2" fill="none" stroke-linecap="round"/>
+    <path d="M-1,-156 Q0,-176 18,-177 Q34,-176 34,-160 L36,-158 L-1,-156 Z" fill="#20a4f3" stroke="#0d6fae" stroke-width="2"/>
+    <path d="M8,-175 L8,-157 M18,-177 L18,-157" stroke="#fff" stroke-width="3"/>
+    <g id="dizzy" transform="translate(16,-185)" style="display:none">
+      <g id="dizzySpin"></g>
+    </g>
+  </g>
+
+  <g id="fx"></g>
+  <g id="lFront"></g>
+</svg>
+
+<div id="hud">
+  <div class="card" style="pointer-events:none">
+    <div id="stats">
+      <div>🪙 <span id="sCoins">0</span><small>coins</small></div>
+      <div>🤸 <span id="sFlips">0</span><small>flips</small></div>
+      <div>⏱ <span id="sTime">0.0</span><small>seconds</small></div>
+      <div>⭐ <span id="sScore">0</span><small>score</small></div>
+    </div>
+    <div class="track"><b id="progBar"></b><i id="progBike">🚴</i><em>🌲</em></div>
+    <div id="speed"><div id="speedBar"></div></div>
+  </div>
+  <div class="right">
+    <button class="small" id="mute" title="Sound on/off">🔊</button>
+    <button id="reset">↺ Reset</button>
+  </div>
+</div>
+
+<div id="controls">
+  <div><button class="green" id="btnPedal">⚡ PEDAL</button><div class="keys">tap fast! or → key</div></div>
+  <div><button class="small" id="btnBell" style="min-width:0;font-size:22px">🔔</button></div>
+  <div><button class="blue" id="btnJump">⤴ JUMP</button><div class="keys">Space or ↑ (again in the air = flip!)</div></div>
+</div>
+
+<div id="title" class="overlay card show">
+  <h2>🚲 Tyler's Forest Ride</h2>
+  <ul>
+    <li>⚡ <b>Tap PEDAL</b> (or the bike) fast to go faster</li>
+    <li>⤴ <b>JUMP</b> over rocks 🪨 and logs 🪵</li>
+    <li>🤸 Press JUMP again in the air to <b>backflip</b>. Land it or crash!</li>
+    <li>🪙 Grab coins, ⭐ big stars and hit the ramps</li>
+    <li>🌲 Reach the forest as fast as you can!</li>
+  </ul>
+  <button id="start" style="font-size:24px;padding:14px 34px">Let's ride!</button>
+</div>
+
+<div id="results" class="overlay card">
+  <h2>🌲 You made it! 🌲</h2>
+  <div class="big" id="rStars">⭐⭐⭐</div>
+  <table>
+    <tr><td>🪙 Coins</td><td id="rCoins"></td></tr>
+    <tr><td>🤸 Backflips</td><td id="rFlips"></td></tr>
+    <tr><td>💥 Crashes</td><td id="rCrashes"></td></tr>
+    <tr><td>⏱ Time</td><td id="rTime"></td></tr>
+    <tr><td>⚡ Speed bonus</td><td id="rBonus"></td></tr>
+    <tr><td>⭐ Score</td><td id="rScore"></td></tr>
+    <tr><td>🏆 Best</td><td id="rBest"></td></tr>
+  </table>
+  <div id="newbest">NEW BEST SCORE!</div>
+  <button id="again" style="font-size:22px">Ride again</button>
+</div>
+
+<div id="count3"></div>
+
+<script>
+{
+const NS = "http://www.w3.org/2000/svg";
+const END = 6000, BIKE_X = 170, ROAD_Y = 520, FOREST = END + BIKE_X;
+const $ = id => document.getElementById(id);
+const el = (tag, attrs, parent) => {
+  const e = document.createElementNS(NS, tag);
+  for (const k in attrs) e.setAttribute(k, attrs[k]);
+  if (parent) parent.appendChild(e);
+  return e;
+};
+let seed = 11;
+const srand = () => (seed = (seed * 16807) % 2147483647) / 2147483647;   // same scenery every time
+
+// ================= SCENERY =================
+function pine(parent, x, y, h, shade = 0) {
+  const g = el("g", {}, parent), w = h * 0.36;
+  const greens = [["#2e7d32","#388e3c","#43a047"], ["#1f5a2a","#246632","#2a723a"], ["#143d1c","#184a22","#1c5527"]][shade];
+  el("rect", { x: x - h*0.04, y: y - h*0.2, width: h*0.08, height: h*0.2, fill: "#6b4423" }, g);
+  for (let i = 0; i < 3; i++) {
+    const top = y - h * (0.55 + i * 0.22), base = y - h * (0.14 + i * 0.22), half = w * (1 - i * 0.25);
+    el("polygon", { points: `${x-half},${base} ${x+half},${base} ${x},${top}`, fill: greens[i] }, g);
+  }
+}
+function roundTree(parent, x, y, h, shade = 0) {
+  const g = el("g", {}, parent);
+  const c = [["#4caf50","#66bb6a"], ["#2e7d32","#388e3c"], ["#1b5e20","#256b2a"]][shade];
+  el("rect", { x: x - h*0.05, y: y - h*0.45, width: h*0.1, height: h*0.45, fill: "#7a4e2a" }, g);
+  el("circle", { cx: x, cy: y - h*0.62, r: h*0.32, fill: c[0] }, g);
+  el("circle", { cx: x - h*0.12, cy: y - h*0.7, r: h*0.18, fill: c[1] }, g);
+}
+
+const layers = [
+  { g: $("lClouds"), speed: 0.08 }, { g: $("lMountains"), speed: 0.15 }, { g: $("lHills"), speed: 0.4 },
+  { g: $("lBackTrees"), speed: 0.75 }, { g: $("lRoad"), speed: 1 }, { g: $("lItems"), speed: 1 }, { g: $("lFront"), speed: 1 },
+];
+const need = speed => (END + 400) * speed + 1100;
+
+for (let x = 0; x < need(0.08); x += 190 + srand() * 120) {
+  const y = 50 + srand() * 120, s = 0.7 + srand() * 0.6, g = el("g", {}, $("lClouds"));
+  [[0,0,30],[28,-10,26],[55,0,28],[25,8,26]].forEach(([dx, dy, r]) =>
+    el("circle", { cx: x + dx*s, cy: y + dy*s, r: r*s, fill: "#fff", opacity: .92 }, g));
+}
+for (let x = -100; x < need(0.15); x += 230 + srand() * 120) {
+  const h = 140 + srand() * 120, w = 220 + srand() * 120;
+  el("polygon", { points: `${x},380 ${x + w/2},${380 - h} ${x + w},380`, fill: srand() > .5 ? "#9db7c9" : "#aec6d6" }, $("lMountains"));
+  el("polygon", { points: `${x + w/2 - 28},${380 - h + 40} ${x + w/2},${380 - h} ${x + w/2 + 28},${380 - h + 40}`, fill: "#fff" }, $("lMountains"));
+}
+el("rect", { x: -100, y: 378, width: need(0.4) + 200, height: 120, fill: "#6fae45" }, $("lHills"));
+for (let x = -100; x < need(0.4); x += 160 + srand() * 120)
+  el("ellipse", { cx: x, cy: 392, rx: 150 + srand() * 80, ry: 45 + srand() * 30, fill: srand() > .5 ? "#79b94d" : "#6aa842" }, $("lHills"));
+el("rect", { x: -100, y: 400, width: need(0.75) + 200, height: 70, fill: "#7fc24f" }, $("lBackTrees"));
+
+const forestOnBack = (FOREST - BIKE_X) * 0.75 + BIKE_X - 250;
+for (let x = -50; x < need(0.75);) {
+  const thick = x > forestOnBack;
+  const h = thick ? 150 + srand() * 90 : 90 + srand() * 70;
+  (srand() > (thick ? 0.2 : 0.5) ? pine : roundTree)($("lBackTrees"), x, 462 - srand() * 6, h, thick ? 1 + (srand() > .5) : 0);
+  x += thick ? 22 + srand() * 18 : 110 + srand() * 170;
+}
+for (let x = 0; x < need(0.75); x += 40 + srand() * 80)
+  el("circle", { cx: x, cy: 450 + srand() * 12, r: 4, fill: ["#ffeb3b","#ff80ab","#fff"][Math.floor(srand()*3)] }, $("lBackTrees"));
+
+// Bunnies that hop away when Tyler comes past
+const bunnies = [];
+for (let x = 500; x < forestOnBack - 100; x += 500 + srand() * 500) {
+  const g = el("g", {}, $("lBackTrees"));
+  el("ellipse", { cx: 0, cy: -9, rx: 12, ry: 9, fill: "#b9a99a" }, g);
+  el("circle", { cx: 10, cy: -16, r: 6, fill: "#c7b8aa" }, g);
+  el("ellipse", { cx: 9, cy: -28, rx: 2.5, ry: 8, fill: "#c7b8aa" }, g);
+  el("ellipse", { cx: 13, cy: -27, rx: 2.5, ry: 8, fill: "#b9a99a" }, g);
+  el("circle", { cx: -12, cy: -10, r: 4, fill: "#fff" }, g);
+  el("circle", { cx: 13, cy: -17, r: 1.3, fill: "#222" }, g);
+  bunnies.push({ g, x, y: 458, t: 0, run: false, alpha: 1 });
+}
+
+for (let x = 0; x < need(1); x += 80) el("rect", { x, y: 514, width: 40, height: 6, rx: 3, fill: "#fff6c2" }, $("dashes"));
+
+// The forest at the end (in front of Tyler)
+el("rect", { x: FOREST - 60, y: 573, width: 2000, height: 140, fill: "#2e6b2a" }, $("lFront"));
+for (let x = FOREST - 60; x < need(1); x += 45 + srand() * 30)
+  (srand() > 0.35 ? pine : roundTree)($("lFront"), x, 605, 230 + srand() * 130, 1 + (srand() > .5));
+for (let x = FOREST - 80; x < need(1); x += 30 + srand() * 20)
+  el("ellipse", { cx: x, cy: 575, rx: 34, ry: 26, fill: srand() > .5 ? "#245f26" : "#1c4f1f" }, $("lFront"));
+for (let x = 0; x < FOREST - 100; x += 50 + srand() * 90)
+  el("path", { d: `M${x},574 l4,-12 l3,12 l4,-9 l3,9`, stroke: "#4f8f33", "stroke-width": 2, fill: "none" }, $("lFront"));
+
+// Birds flying in the sky
+const birds = [];
+for (let i = 0; i < 4; i++) {
+  const p = el("path", { fill: "none", stroke: "#2d3a4a", "stroke-width": 2.5, "stroke-linecap": "round" }, $("birds"));
+  birds.push({ p, x: Math.random() * 800, y: 70 + Math.random() * 140, s: 0.8 + Math.random() * 0.5, f: Math.random() * 6 });
+}
+
+// ================= BIKE PARTS =================
+function buildWheel(g) {
+  el("circle", { r: 30, fill: "none", stroke: "#1f1f22", "stroke-width": 6 }, g);
+  el("circle", { r: 26, fill: "none", stroke: "#b0b4ba", "stroke-width": 2 }, g);
+  const spokes = el("g", {}, g);
+  for (let i = 0; i < 8; i++) {
+    const a = i * Math.PI / 4;
+    el("line", { x1: 0, y1: 0, x2: 26 * Math.cos(a), y2: 26 * Math.sin(a), stroke: "#b0b4ba", "stroke-width": 1.5 }, spokes);
+  }
+  el("circle", { r: 4, fill: "#666" }, g);
+  return spokes;
+}
+const spokesB = buildWheel($("wheelBack")), spokesF = buildWheel($("wheelFront"));
+for (let i = 0; i < 3; i++) {
+  const a = i * 2 * Math.PI / 3;
+  el("text", { x: 16 * Math.cos(a), y: 16 * Math.sin(a) + 6, "font-size": 16, "text-anchor": "middle", fill: "#ffd21f" }, $("dizzySpin")).textContent = "★";
+}
+
+const HIP = [-12, -84], CRANK = [0, -32], CR = 13, LEG = 36;
+function placeLeg(path, shoe, angle) {
+  const fx = CRANK[0] + CR * Math.cos(angle), fy = CRANK[1] + CR * Math.sin(angle);
+  const dx = fx - HIP[0], dy = fy - HIP[1];
+  const d = Math.min(Math.hypot(dx, dy), LEG * 2 - 0.5);
+  const t = Math.atan2(dy, dx) - Math.acos(d / (2 * LEG));
+  const kx = HIP[0] + LEG * Math.cos(t), ky = HIP[1] + LEG * Math.sin(t);
+  path.setAttribute("d", `M${HIP[0]},${HIP[1]} L${kx},${ky} L${fx},${fy}`);
+  shoe.setAttribute("cx", fx + 3); shoe.setAttribute("cy", fy + 2);
+  return [fx, fy];
+}
+
+// ================= SOUND =================
+let ac = null, muted = false;
+function audio() {
+  if (muted) return null;
+  try { ac = ac || new (window.AudioContext || window.webkitAudioContext)(); if (ac.state === "suspended") ac.resume(); } catch (e) { return null; }
+  return ac;
+}
+function tone(f, dur = 0.12, type = "square", vol = 0.06, slide = 0, delay = 0) {
+  const a = audio(); if (!a) return;
+  const t = a.currentTime + delay, o = a.createOscillator(), g = a.createGain();
+  o.type = type; o.frequency.setValueAtTime(f, t);
+  if (slide) o.frequency.exponentialRampToValueAtTime(slide, t + dur);
+  g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.0008, t + dur);
+  o.connect(g).connect(a.destination); o.start(t); o.stop(t + dur + 0.02);
+}
+function noise(dur = 0.3, vol = 0.15, freq = 800) {
+  const a = audio(); if (!a) return;
+  const buf = a.createBuffer(1, a.sampleRate * dur, a.sampleRate), d = buf.getChannelData(0);
+  for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / d.length);
+  const s = a.createBufferSource(), f = a.createBiquadFilter(), g = a.createGain();
+  s.buffer = buf; f.type = "lowpass"; f.frequency.value = freq; g.gain.value = vol;
+  s.connect(f).connect(g).connect(a.destination); s.start();
+}
+const sfx = {
+  coin: () => { tone(988, .08, "square", .05); tone(1319, .25, "square", .05, 0, .07); },
+  star: () => [523, 659, 784, 1047, 1319].forEach((f, i) => tone(f, .15, "triangle", .08, 0, i * .06)),
+  jump: () => tone(300, .22, "square", .05, 750),
+  flip: () => [784, 988, 1175, 1568].forEach((f, i) => tone(f, .12, "square", .05, 0, i * .05)),
+  land: () => tone(140, .1, "sine", .15, 70),
+  crash: () => { noise(.4, .25, 600); tone(220, .4, "sawtooth", .06, 60); },
+  splash: () => noise(.45, .2, 2200),
+  ramp: () => tone(200, .4, "sawtooth", .04, 900),
+  bell: () => [1800, 2400].forEach(f => tone(f, .6, "triangle", .12)),
+  beep: hi => tone(hi ? 880 : 440, hi ? .4 : .15, "square", .06),
+  win: () => [523, 523, 523, 659, 784, 659, 784, 1047].forEach((f, i) => tone(f, .18, "triangle", .09, 0, [0,.12,.24,.36,.6,.84,.96,1.1][i])),
+};
+
+// ================= FX: particles & popups =================
+const fx = $("fx"), parts = [];
+function particle(x, y, vx, vy, opts = {}) {
+  const shape = opts.rect
+    ? el("rect", { width: 8, height: 5, fill: opts.color || "#fff" }, fx)
+    : el("circle", { r: opts.r || 4, fill: opts.color || "#c9b27a" }, fx);
+  parts.push({ e: shape, x, y, vx, vy, life: opts.life || 40, max: opts.life || 40, g: opts.g ?? 0.2, spin: Math.random() * 360, rect: !!opts.rect });
+}
+function popup(text, x, y, color = "#fff", size = 24) {
+  const t = el("text", { x, y, "font-size": size, "font-weight": "bold", "text-anchor": "middle", fill: color,
+    stroke: "#333", "stroke-width": 4, "paint-order": "stroke", "font-family": "Trebuchet MS, sans-serif" }, fx);
+  t.textContent = text;
+  parts.push({ e: t, x, y, vx: 0, vy: -1.6, life: 55, max: 55, g: 0, text: true });
+}
+function updateParts(dt) {
+  for (let i = parts.length - 1; i >= 0; i--) {
+    const p = parts[i];
+    p.x += p.vx * dt; p.y += p.vy * dt; p.vy += p.g * dt; p.life -= dt; p.spin += 8 * dt;
+    if (p.life <= 0) { p.e.remove(); parts.splice(i, 1); continue; }
+    p.e.setAttribute("opacity", Math.min(1, p.life / (p.max * 0.5)));
+    if (p.text) { p.e.setAttribute("x", p.x); p.e.setAttribute("y", p.y); }
+    else if (p.rect) p.e.setAttribute("transform", `translate(${p.x},${p.y}) rotate(${p.spin})`);
+    else { p.e.setAttribute("cx", p.x); p.e.setAttribute("cy", p.y); }
+  }
+}
+
+// ================= LEVEL: coins, rocks, logs, ramps, puddles =================
+let items = [];
+const itemsG = $("lItems");
+function addCoin(x, h, big = false) {
+  const g = el("g", { transform: `translate(${x},${ROAD_Y - h})` }, itemsG);
+  const inner = el("g", { class: "coin-spin" }, g);
+  if (big) {
+    el("polygon", { points: "0,-22 6,-7 22,-7 9,3 14,19 0,9 -14,19 -9,3 -22,-7 -6,-7", fill: "url(#gold)", stroke: "#c77d00", "stroke-width": 2 }, inner);
+  } else {
+    el("circle", { r: 11, fill: "url(#gold)", stroke: "#c77d00", "stroke-width": 2 }, inner);
+    el("rect", { x: -2, y: -6, width: 4, height: 12, rx: 2, fill: "#e09a00" }, inner);
+  }
+  items.push({ type: big ? "star" : "coin", x, h, e: g });
+}
+function addRock(x) {
+  const g = el("g", { transform: `translate(${x},${ROAD_Y + 4})` }, itemsG);
+  el("ellipse", { cx: 0, cy: -14, rx: 24, ry: 18, fill: "#8d8f94" }, g);
+  el("ellipse", { cx: -6, cy: -20, rx: 10, ry: 6, fill: "#b4b7bd" }, g);
+  el("path", { d: "M5,-26 l4,10 l-6,8", stroke: "#6f7176", "stroke-width": 2, fill: "none" }, g);
+  items.push({ type: "rock", x, w: 48, ht: 32, e: g });
+}
+function addLog(x) {
+  const g = el("g", { transform: `translate(${x},${ROAD_Y + 4})` }, itemsG);
+  el("rect", { x: -36, y: -26, width: 72, height: 26, rx: 12, fill: "#8b5a2b" }, g);
+  el("path", { d: "M-26,-19 h40 M-20,-8 h46", stroke: "#6b4220", "stroke-width": 2 }, g);
+  el("ellipse", { cx: 36, cy: -13, rx: 9, ry: 13, fill: "#d9a66b", stroke: "#8b5a2b", "stroke-width": 3 }, g);
+  el("ellipse", { cx: 36, cy: -13, rx: 4, ry: 6, fill: "none", stroke: "#b07a43", "stroke-width": 1.5 }, g);
+  items.push({ type: "log", x, w: 72, ht: 28, e: g });
+}
+function addPuddle(x) {
+  const g = el("g", { transform: `translate(${x},${ROAD_Y + 6})` }, itemsG);
+  el("ellipse", { cx: 0, cy: 0, rx: 55, ry: 9, fill: "#4aa3df" }, g);
+  el("ellipse", { cx: -14, cy: -2, rx: 18, ry: 3, fill: "#a6dcff" }, g);
+  items.push({ type: "puddle", x, w: 100, e: g });
+}
+function addRamp(x) {
+  const g = el("g", { transform: `translate(${x},${ROAD_Y + 4})` }, itemsG);
+  el("polygon", { points: "-90,0 0,-38 0,0", fill: "#d98c3a", stroke: "#8b5a2b", "stroke-width": 3 }, g);
+  el("path", { d: "M-60,-12 L-6,-34 M-30,-12 L-4,-23", stroke: "#b06a26", "stroke-width": 2 }, g);
+  el("polygon", { points: "-62,-30 -48,-30 -55,-40", fill: "#ffeb3b" }, g);
+  items.push({ type: "ramp", x, e: g });
+}
+
+function buildLevel() {
+  itemsG.innerHTML = ""; items = [];
+  let x = BIKE_X + 650;
+  while (x < FOREST - 450) {
+    const r = Math.random();
+    if (r < 0.2) { for (let i = 0; i < 5; i++) addCoin(x + i * 45, 60); x += 230; }
+    else if (r < 0.42) { addRock(x + 100); for (let i = 0; i < 5; i++) addCoin(x + 20 + i * 40, 90 + Math.sin(i / 4 * Math.PI) * 70); x += 220; }
+    else if (r < 0.55) { addLog(x + 40); addCoin(x + 40, 150); x += 120; }
+    else if (r < 0.66) { addPuddle(x + 50); for (let i = 0; i < 3; i++) addCoin(x + 10 + i * 40, 60); x += 140; }
+    else if (r < 0.86) {
+      addRamp(x + 90);
+      for (let i = 0; i < 6; i++) addCoin(x + 190 + i * 55, 150 + Math.sin(i / 5 * Math.PI) * 120);
+      addCoin(x + 330, 330, true);
+      x += 560;
+    }
+    else { addCoin(x, 175, true); x += 80; }
+    x += 260 + Math.random() * 260;
+  }
+  items.sort((a, b) => a.x - b.x);
+}
+
+// ================= GAME STATE =================
+const G = { mode: "title", cam: 0, v: 0, h: 0, vy: 0, flip: 0, flipping: false, stun: 0, onRamp: false,
+  coins: 0, stars: 0, flips: 0, crashes: 0, t: 0, pedal: 0, cheer: 0 };
+const VMAX = 16, GRAV = 0.5;
+let best = 0;
+try { best = +localStorage.getItem("tylerBest") || 0; } catch (e) {}
+
+const score = () => G.coins * 10 + G.stars * 50 + G.flips * 100;
+
+function pedal() {
+  if (G.mode !== "play" || G.stun > 0) return;
+  G.v = Math.min(VMAX, G.v + 1.7);
+  $("btnPedal").classList.add("down"); setTimeout(() => $("btnPedal").classList.remove("down"), 90);
+}
+function jump() {
+  if (G.mode !== "play" || G.stun > 0) return;
+  if (G.h <= 0.5 && !G.onRamp) { G.vy = 10.5; G.h = 0.6; sfx.jump(); }
+  else if (G.onRamp) { G.vy = 11 + G.v * 0.35; G.onRamp = false; G.h += 1; sfx.jump(); }
+  else if (!G.flipping) { G.flipping = true; G.flip = 0; }
+  $("btnJump").classList.add("down"); setTimeout(() => $("btnJump").classList.remove("down"), 90);
+}
+function crash(msg = "Ouch!") {
+  G.stun = 70; G.v = 0; G.vy = Math.max(G.vy, 0); G.flipping = false; G.flip = 0; G.crashes++;
+  sfx.crash();
+  popup(msg, BIKE_X, ROAD_Y - G.h - 200, "#ff5252", 30);
+  for (let i = 0; i < 12; i++) particle(BIKE_X + 40, ROAD_Y - G.h - 20, Math.random() * 6 - 2, -Math.random() * 6, { color: "#c9b27a", life: 35 });
+}
+function land() {
+  if (G.flipping) {
+    const a = G.flip % 360;
+    if (a > 70 && a < 300) { crash("Crash!"); }
+    else { if (a >= 300) completeFlip(); G.flipping = false; G.flip = 0; }
+  }
+  G.h = 0; G.vy = 0;
+  if (G.stun <= 0) sfx.land();
+  for (let i = 0; i < 6; i++) particle(BIKE_X + (Math.random() * 120 - 60), ROAD_Y, Math.random() * 4 - 2, -Math.random() * 3, { life: 25 });
+}
+function completeFlip() {
+  G.flips++; sfx.flip(); G.cheer = 60;
+  popup("BACKFLIP! +100", BIKE_X + 20, ROAD_Y - G.h - 210, "#ffeb3b", 28);
+}
+
+function checkItems(wasOnRamp) {
+  const bx = G.cam + BIKE_X;
+  for (const it of items) {
+    if (it.done) continue;
+    const dx = it.x - bx;
+    if (dx > 160) break;
+    if (it.type === "coin" || it.type === "star") {
+      if (Math.abs(dx) < 48 && Math.abs(it.h - (G.h + 75)) < 62) {
+        it.done = true; it.e.style.display = "none";
+        const sy = ROAD_Y - it.h;
+        if (it.type === "coin") { G.coins++; sfx.coin(); popup("+10", BIKE_X + dx, sy - 15, "#ffd21f", 20); }
+        else { G.stars++; sfx.star(); popup("STAR! +50", BIKE_X + dx, sy - 25, "#ffd21f", 28); }
+        for (let i = 0; i < 8; i++) particle(BIKE_X + dx, sy, Math.random() * 6 - 3, Math.random() * -5, { color: "#ffe066", r: 3, life: 30, g: 0.15 });
+      }
+    } else if (it.type === "rock" || it.type === "log") {
+      if (Math.abs(dx) < it.w / 2 + 28 && G.h < it.ht - 4 && G.stun <= 0) {
+        it.done = true; crash(it.type === "rock" ? "Ouch, a rock!" : "Timber!");
+        it.e.style.transition = "opacity .6s"; it.e.style.opacity = 0.25;
+      }
+    } else if (it.type === "puddle") {
+      if (Math.abs(dx) < 50 && G.h < 4) {
+        it.done = true; G.v *= 0.5; sfx.splash();
+        popup("SPLASH!", BIKE_X, ROAD_Y - 190, "#4aa3df", 26);
+        for (let i = 0; i < 22; i++) particle(BIKE_X + Math.random() * 60 - 30, ROAD_Y, Math.random() * 6 - 3, -3 - Math.random() * 6, { color: i % 2 ? "#4aa3df" : "#a6dcff", r: 3 + Math.random() * 3, life: 40, g: 0.35 });
+      }
+    } else if (it.type === "ramp") {
+      // ride up the ramp, then launch off the top
+      if (dx < 90 && dx > 0 && G.h <= 40 && G.vy <= 0) {
+        G.onRamp = true; G.h = 38 * (1 - dx / 90); G.vy = 0;
+      } else if (dx <= 0 && wasOnRamp) {
+        it.done = true; G.onRamp = false;
+        G.vy = 7 + G.v * 0.55; G.h = 38;
+        sfx.ramp(); popup("RAMP!", BIKE_X + 30, ROAD_Y - 200, "#ff9800", 28);
+      }
+    }
+  }
+}
+
+function render() {
+  layers.forEach(L => L.g.setAttribute("transform", `translate(${-G.cam * L.speed},0)`));
+  const deg = (G.cam / 26) * 180 / Math.PI;
+  spokesB.setAttribute("transform", `rotate(${deg})`);
+  spokesF.setAttribute("transform", `rotate(${deg})`);
+  placeLeg($("legFar"), $("shoeFar"), G.pedal + Math.PI);
+  const [fx2, fy2] = placeLeg($("legNear"), $("shoeNear"), G.pedal);
+  $("crank").setAttribute("x2", fx2); $("crank").setAttribute("y2", fy2);
+
+  let ang = 0;
+  if (G.h > 0 && !G.onRamp) ang = Math.max(-18, Math.min(18, -G.vy * 1.6));
+  if (G.onRamp) ang = -22;
+  if (G.flipping) ang = -G.flip;
+  if (G.stun > 0) ang = Math.sin(G.stun * 0.45) * 14 * (G.stun / 70);
+  $("bike").setAttribute("transform", `translate(${BIKE_X},${ROAD_Y - G.h}) rotate(${ang} 0 -70)`);
+  const sh = Math.max(0.3, 1 - G.h / 300);
+  $("shadow").setAttribute("rx", 85 * sh); $("shadow").setAttribute("opacity", sh);
+  $("dizzy").style.display = G.stun > 0 ? "" : "none";
+  $("dizzySpin").setAttribute("transform", `rotate(${G.stun * 9})`);
+  $("arm").setAttribute("d", G.cheer > 0 ? "M4,-128 L18,-150 L26,-176" : "M4,-128 L22,-106 L38,-92");
+  $("mouth").setAttribute("d", G.stun > 0 ? "M22,-145 Q26,-149 29,-145" : G.cheer > 0 ? "M21,-147 Q26,-140 30,-147" : "M22,-146 Q26,-143 29,-147");
+
+  // fade Tyler as he disappears into the trees
+  const into = G.cam + BIKE_X - FOREST;
+  $("bike").setAttribute("opacity", into > 0 ? Math.max(0, 1 - into / 160) : 1);
+
+  const prog = Math.min(1, G.cam / END);
+  $("progBar").style.width = prog * 100 + "%";
+  $("progBike").style.left = prog * 100 + "%";
+  $("speedBar").style.width = (G.v / VMAX * 100) + "%";
+  $("dusk").setAttribute("opacity", prog * 0.28);
+  $("sun").setAttribute("cy", 100 + prog * 120); $("sun2").setAttribute("cy", 100 + prog * 120);
+  $("sCoins").textContent = G.coins;
+  $("sFlips").textContent = G.flips;
+  $("sTime").textContent = G.t.toFixed(1);
+  $("sScore").textContent = score();
+}
+
+function updateWorld(dt) {
+  // birds
+  birds.forEach(b => {
+    b.x += (1.2 - G.v * 0.1) * b.s * dt; b.f += 0.25 * dt;
+    if (b.x > 860) b.x = -40; if (b.x < -60) b.x = 840;
+    const w = Math.sin(b.f) * 6 * b.s, s = 10 * b.s;
+    b.p.setAttribute("d", `M${b.x - s},${b.y - w} Q${b.x - s/2},${b.y - 3} ${b.x},${b.y} Q${b.x + s/2},${b.y - 3} ${b.x + s},${b.y - w}`);
+  });
+  // bunnies
+  bunnies.forEach(b => {
+    const sx = b.x - G.cam * 0.75;
+    if (!b.run && sx < BIKE_X + 230 && sx > BIKE_X - 100) b.run = true;
+    if (b.run && b.alpha > 0) { b.t += 0.25 * dt; b.x += 3 * dt; b.alpha -= 0.012 * dt; }
+    if (!b.run) { b.alpha = 1; b.t = 0; }
+    const hop = b.run ? -Math.abs(Math.sin(b.t)) * 22 : 0;
+    b.g.setAttribute("transform", `translate(${b.x},${b.y + hop})`);
+    b.g.setAttribute("opacity", Math.max(0, b.alpha));
+  });
+}
+
+let last = performance.now();
+function loop(now) {
+  const dt = Math.min(2.5, (now - last) / 16.67); last = now;
+
+  if (G.mode === "play" || G.mode === "finish") {
+    if (G.mode === "play") G.t += dt / 60;
+    if (G.mode === "finish") G.v = Math.max(G.v * 0.98, 4);
+    if (G.stun > 0) G.stun -= dt;
+    G.v = Math.max(0, G.v - (0.012 * G.v + 0.012) * dt);
+    G.cam += G.v * dt;
+    G.pedal += G.v * dt / 38;
+    if (G.cheer > 0) G.cheer -= dt;
+
+    if (!G.onRamp && G.h > 0) {
+      G.h += G.vy * dt; G.vy -= GRAV * dt;
+      if (G.flipping) {
+        G.flip += 13 * dt;
+        if (G.flip >= 360) { completeFlip(); G.flipping = false; G.flip = 0; }
+      }
+      if (G.h <= 0) land();
+    }
+    if (G.mode === "play") {
+      const was = G.onRamp; G.onRamp = false; checkItems(was);
+      if (G.v > 9 && G.h <= 0 && Math.random() < 0.4 * dt)
+        particle(BIKE_X - 70, ROAD_Y - 4, -2 - Math.random() * 2, -Math.random() * 1.5, { r: 3 + Math.random() * 3, life: 30, g: 0 });
+      if (G.cam + BIKE_X >= FOREST - 40) finish();
+    }
+    if (G.mode === "finish" && G.cam + BIKE_X > FOREST + 200) { G.mode = "done"; G.v = 0; showResults(); }
+  }
+  if (G.mode === "done" && Math.random() < 0.5)
+    particle(Math.random() * 800, -10, Math.random() * 2 - 1, 1 + Math.random() * 2,
+      { rect: true, color: ["#ff5252","#ffeb3b","#4caf50","#2b8de0","#ff80ab","#ff9800"][Math.floor(Math.random() * 6)], life: 200, g: 0.02 });
+
+  updateWorld(dt);
+  updateParts(dt);
+  render();
+  requestAnimationFrame(loop);
+}
+
+function finish() {
+  G.mode = "finish"; G.flipping = false; G.flip = 0;
+  if (G.h > 0) { G.h = 0; G.vy = 0; }
+  sfx.win();
+}
+
+function showResults() {
+  const bonus = Math.max(0, Math.round((40 - G.t) * 15));
+  const total = score() + bonus;
+  const isBest = total > best;
+  if (isBest) { best = total; try { localStorage.setItem("tylerBest", best); } catch (e) {} }
+  const maxCoins = items.filter(i => i.type === "coin").length * 10 + items.filter(i => i.type === "star").length * 50;
+  const pct = total / (maxCoins + 400);
+  $("rStars").textContent = pct > 0.75 ? "⭐⭐⭐" : pct > 0.4 ? "⭐⭐" : "⭐";
+  $("rCoins").textContent = `${G.coins} + ${G.stars} ★`;
+  $("rFlips").textContent = G.flips;
+  $("rCrashes").textContent = G.crashes;
+  $("rTime").textContent = G.t.toFixed(1) + " s";
+  $("rBonus").textContent = "+" + bonus;
+  $("rScore").textContent = total;
+  $("rBest").textContent = best;
+  $("newbest").style.display = isBest ? "" : "none";
+  $("results").classList.add("show");
+}
+
+let countTimers = [];
+function startRun() {
+  countTimers.forEach(clearTimeout); countTimers = [];
+  Object.assign(G, { mode: "count", cam: 0, v: 0, h: 0, vy: 0, flip: 0, flipping: false, stun: 0, onRamp: false,
+    coins: 0, stars: 0, flips: 0, crashes: 0, t: 0, cheer: 0 });
+  parts.splice(0).forEach(p => p.e.remove());
+  bunnies.forEach(b => { b.run = false; b.x = b.x0 ?? (b.x0 = b.x); });
+  buildLevel();
+  $("title").classList.remove("show"); $("results").classList.remove("show");
+  const c = $("count3");
+  ["3", "2", "1", "GO!"].forEach((txt, i) => countTimers.push(setTimeout(() => {
+    c.textContent = txt; c.classList.remove("pop"); void c.offsetWidth; c.classList.add("pop");
+    sfx.beep(txt === "GO!");
+    if (txt === "GO!") G.mode = "play";
+  }, i * 700)));
+}
+bunnies.forEach(b => b.x0 = b.x);
+
+// ================= CONTROLS =================
+const press = (id, fn) => $(id).addEventListener("pointerdown", e => { e.preventDefault(); fn(); });
+press("btnPedal", pedal);
+press("btnJump", jump);
+press("btnBell", () => sfx.bell());
+$("scene").addEventListener("pointerdown", e => { e.preventDefault(); pedal(); });
+$("start").addEventListener("click", startRun);
+$("again").addEventListener("click", startRun);
+$("reset").addEventListener("click", startRun);
+$("mute").addEventListener("click", () => { muted = !muted; $("mute").textContent = muted ? "🔇" : "🔊"; });
+window.addEventListener("keydown", e => {
+  if (e.repeat) return;
+  if (["ArrowRight", "d", "D"].includes(e.key)) { pedal(); e.preventDefault(); }
+  if ([" ", "ArrowUp", "w", "W"].includes(e.key)) { jump(); e.preventDefault(); }
+  if (e.key === "b" || e.key === "B") sfx.bell();
+  if (e.key === "Enter" && (G.mode === "title" || G.mode === "done")) startRun();
+});
+
+buildLevel();
+render();
+requestAnimationFrame(loop);
+}
+</script>
+</body>
+</html>
